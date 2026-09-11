@@ -22,12 +22,14 @@ NAME_RE = re.compile(r"[A-Za-z][A-Za-z.\-'\s]*")
 
 # --- Shared validation helpers (reused by create / replace / update schemas) ---
 def clean_name(value: str) -> str:
+    """Validate and consistently format a person's name."""
     if not NAME_RE.fullmatch(value):
         raise ValueError("full_name may only contain letters, spaces, apostrophes and hyphens")
     return " ".join(value.split()).title()
 
 
 def clean_phone(value: str | None) -> str | None:
+    """Validate an optional phone number."""
     if value is None:
         return None
     if not PHONE_RE.fullmatch(value):
@@ -36,6 +38,7 @@ def clean_phone(value: str | None) -> str | None:
 
 
 def clean_joining_date(value: date) -> date:
+    """Ensure a joining date is realistic and not in the future."""
     if value > date.today():
         raise ValueError("date_of_joining cannot be in the future")
     if value.year < 1970:
@@ -44,6 +47,7 @@ def clean_joining_date(value: date) -> date:
 
 
 def clean_code(value: str) -> str:
+    """Validate and normalize an employee code."""
     value = value.upper().strip()
     if not CODE_RE.fullmatch(value):
         raise ValueError("employee_code must look like EMP-1001 (4 to 6 digits)")
@@ -80,21 +84,25 @@ class EmployeeBase(BaseModel):
     @field_validator("full_name")
     @classmethod
     def validate_name(cls, value: str) -> str:
+        """Validate and normalize the supplied name."""
         return clean_name(value)
 
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, value: str | None) -> str | None:
+        """Validate the supplied phone number."""
         return clean_phone(value)
 
     @field_validator("date_of_joining")
     @classmethod
     def validate_joining_date(cls, value: date) -> date:
+        """Validate the supplied joining date."""
         return clean_joining_date(value)
 
     @field_validator("email")
     @classmethod
     def normalise_email(cls, value: str) -> str:
+        """Normalize the email address to lowercase."""
         return value.lower()
 
 
@@ -110,6 +118,7 @@ class EmployeeCreate(EmployeeBase):
     @field_validator("employee_code")
     @classmethod
     def validate_code(cls, value: str) -> str:
+        """Validate and normalize the employee code."""
         return clean_code(value)
 
     model_config = ConfigDict(
@@ -150,25 +159,30 @@ class EmployeeUpdate(BaseModel):
     @field_validator("full_name")
     @classmethod
     def validate_name(cls, value: str | None) -> str | None:
+        """Validate and normalize the supplied name."""
         return clean_name(value) if value is not None else None
 
     @field_validator("phone")
     @classmethod
     def validate_phone(cls, value: str | None) -> str | None:
+        """Validate the supplied phone number."""
         return clean_phone(value)
 
     @field_validator("date_of_joining")
     @classmethod
     def validate_joining_date(cls, value: date | None) -> date | None:
+        """Validate the supplied joining date."""
         return clean_joining_date(value) if value is not None else None
 
     @field_validator("email")
     @classmethod
     def normalise_email(cls, value: str | None) -> str | None:
+        """Normalize the email address to lowercase."""
         return value.lower() if value else value
 
     @model_validator(mode="after")
     def at_least_one_field(self) -> "EmployeeUpdate":
+        """Require at least one field in an update request."""
         if not self.model_dump(exclude_unset=True):
             raise ValueError("provide at least one field to update")
         return self
@@ -190,11 +204,13 @@ class EmployeeRead(EmployeeBase):
 
 
 class DepartmentStat(BaseModel):
+    """Summarize employee totals and salary for one department."""
     department: str
     employee_count: int
     average_salary: float
 
 
 class EmployeeStats(BaseModel):
+    """Summarize employee totals across departments."""
     total_employees: int
     by_department: list[DepartmentStat]

@@ -39,12 +39,14 @@ AppSettings = Annotated[Settings, Depends(get_settings)]
 
 # ------------------------------------------------------------ repo/service ---
 def get_employee_repository(session: DbSession) -> EmployeeRepository:
+    """Create an employee repository for the current request."""
     return EmployeeRepository(session)
 
 
 def get_employee_service(
     repository: Annotated[EmployeeRepository, Depends(get_employee_repository)],
 ) -> EmployeeService:
+    """Create an employee service for the current request."""
     return EmployeeService(repository)
 
 
@@ -100,6 +102,7 @@ class EmployeeFilterParams:
     joined_before: date | None = Query(None, description="Joined on or before this date.")
 
     def as_dict(self) -> dict[str, Any]:
+        """Return the query filters as a dictionary."""
         return {
             "search": self.search,
             "department": self.department.value if self.department else None,
@@ -145,12 +148,14 @@ oauth2_scheme = OAuth2PasswordBearer(
 
 
 def get_user_repository(session: DbSession) -> UserRepository:
+    """Create a user repository for the current request."""
     return UserRepository(session)
 
 
 def get_auth_service(
     repository: Annotated[UserRepository, Depends(get_user_repository)],
 ) -> AuthService:
+    """Create an authentication service for the current request."""
     return AuthService(repository)
 
 
@@ -188,6 +193,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def get_current_active_user(user: CurrentUser) -> User:
+    """Return the authenticated user after confirming the account is active."""
     if not user.is_active:
         raise InactiveUserError()
     return user
@@ -204,9 +210,11 @@ class RoleChecker:
     """
 
     def __init__(self, *allowed_roles: Role) -> None:
+        """Initialize the role checker."""
         self.allowed_roles = {role.value for role in allowed_roles}
 
     def __call__(self, user: ActiveUser) -> User:
+        """Check that the current user has one of the allowed roles."""
         if user.role not in self.allowed_roles:
             raise PermissionDeniedError(required=sorted(self.allowed_roles))
         return user

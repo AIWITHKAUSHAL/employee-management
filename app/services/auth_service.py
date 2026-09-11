@@ -35,11 +35,15 @@ logger = get_logger(__name__)
 
 
 class AuthService:
+    """Handle registration, login, tokens, and account access."""
+
     def __init__(self, repository: UserRepository) -> None:
+        """Initialize the auth service."""
         self.repository = repository
 
     # -------------------------------------------------------- registration ---
     def register(self, payload: UserCreate, role: Role = Role.USER) -> UserRead:
+        """Register a new user account."""
         if self.repository.get_by_email(payload.email):
             raise DuplicateUserError(payload.email)
 
@@ -65,6 +69,7 @@ class AuthService:
 
     # --------------------------------------------------------------- login ---
     def authenticate(self, email: str, password: str) -> User:
+        """Verify credentials and return the matching active user."""
         user = self.repository.get_by_email(email)
 
         if user is None:
@@ -89,6 +94,7 @@ class AuthService:
         return user
 
     def login(self, email: str, password: str) -> TokenPair:
+        """Authenticate OAuth form credentials and return access tokens."""
         user = self.authenticate(email, password)
         return self._issue_token_pair(user)
 
@@ -127,18 +133,21 @@ class AuthService:
 
     # -------------------------------------------------------------- logout ---
     def logout(self, refresh_token: str) -> None:
+        """Revoke the supplied refresh token."""
         stored = self.repository.get_refresh_token(hash_token(refresh_token))
         if stored and not stored.is_revoked:
             self.repository.revoke_refresh_token(stored)
             logger.info("User logged out", extra={"ctx_user_id": stored.user_id})
 
     def logout_everywhere(self, user_id: int) -> int:
+        """Revoke all refresh tokens for a user."""
         revoked = self.repository.revoke_all_for_user(user_id)
         logger.info("All sessions revoked", extra={"ctx_user_id": user_id, "ctx_count": revoked})
         return revoked
 
     # ------------------------------------------------------------ password ---
     def change_password(self, user: User, current_password: str, new_password: str) -> None:
+        """Change the current user's password."""
         if not verify_password(current_password, user.hashed_password):
             raise InvalidCredentialsError("Your current password is incorrect.")
         user.hashed_password = hash_password(new_password)
@@ -149,6 +158,7 @@ class AuthService:
 
     # ----------------------------------------------------- admin functions ---
     def set_role(self, actor: User, user_id: int, role: Role) -> UserRead:
+        """Assign a new role to a user."""
         user = self._get_user_or_404(user_id)
         if actor.id == user.id and role != Role.ADMIN:
             # Stops the last admin locking everyone out of the admin surface.
@@ -160,6 +170,7 @@ class AuthService:
         return UserRead.model_validate(user)
 
     def set_active(self, actor: User, user_id: int, is_active: bool) -> UserRead:
+        """Activate or deactivate a user account."""
         user = self._get_user_or_404(user_id)
         if actor.id == user.id and not is_active:
             raise PermissionDeniedError()
@@ -170,6 +181,7 @@ class AuthService:
         return UserRead.model_validate(user)
 
     def _get_user_or_404(self, user_id: int) -> User:
+        """Return a user or raise an error when it does not exist."""
         user = self.repository.get_by_id(user_id)
         if user is None:
             raise NotFoundError(f"User with id '{user_id}' was not found.")
@@ -177,6 +189,7 @@ class AuthService:
 
     # ------------------------------------------------------------ internal ---
     def _issue_token_pair(self, user: User) -> TokenPair:
+        """Create and store a new access and refresh token pair."""
         access_token, _ = create_access_token(user.id, user.role, user.email)
         refresh_token, jti, expires_at = create_refresh_token(user.id)
 

@@ -20,6 +20,7 @@ def _envelope(
     path: str | None = None,
     headers: dict[str, str] | None = None,
 ) -> JSONResponse:
+    """Build the standard API error response body."""
     body: dict[str, object] = {
         "success": False,
         "error": {
@@ -40,6 +41,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AppException)
     async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+        """Convert an application error into a JSON response."""
         logger.warning(
             "Domain error: %s", exc.message,
             extra={"ctx_error_code": exc.error_code, "ctx_path": request.url.path},
@@ -77,6 +79,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(IntegrityError)
     async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
+        """Convert a database constraint error into a JSON response."""
         logger.error("Database integrity error", exc_info=exc)
         return _envelope(
             status.HTTP_409_CONFLICT,
@@ -87,6 +90,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(SQLAlchemyError)
     async def sqlalchemy_error_handler(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        """Convert a database error into a safe JSON response."""
         logger.error("Database error", exc_info=exc)
         return _envelope(
             status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -99,6 +103,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def http_exception_handler(
         request: Request, exc: StarletteHTTPException
     ) -> JSONResponse:
+        """Convert a FastAPI HTTP error into the standard response format."""
         return _envelope(
             exc.status_code,
             f"http_{exc.status_code}",

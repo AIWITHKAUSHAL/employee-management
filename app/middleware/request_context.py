@@ -16,6 +16,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
     """Tags every request with an id so logs and error bodies can be correlated."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        """Attach request metadata, timing, and access logging to a response."""
         request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         token = request_id_ctx.set(request_id)
         request.state.request_id = request_id

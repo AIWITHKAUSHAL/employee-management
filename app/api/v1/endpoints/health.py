@@ -11,6 +11,7 @@ router = APIRouter(tags=["Health"])
 
 @router.get("/health", response_model=HealthResponse, summary="Liveness probe")
 def health(settings: AppSettings) -> HealthResponse:
+    """Return the basic service health status."""
     return HealthResponse(
         status="ok",
         service=settings.PROJECT_NAME,
@@ -22,6 +23,7 @@ def health(settings: AppSettings) -> HealthResponse:
 
 @router.get("/health/ready", response_model=HealthResponse, summary="Readiness probe")
 def readiness(session: DbSession, settings: AppSettings) -> HealthResponse:
+    """Check whether the service and database are ready."""
     try:
         session.execute(text("SELECT 1"))
         db_state = "reachable"

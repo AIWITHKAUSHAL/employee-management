@@ -27,6 +27,7 @@ def list_users(
     search: str | None = Query(None, min_length=1, description="Match email or name."),
     role: Role | None = Query(None, description="Filter by role."),
 ) -> Page[UserRead]:
+    """Return a paginated list of user accounts."""
     users, total = service.repository.list_paginated(
         page=pagination.page,
         size=pagination.size,
@@ -49,6 +50,7 @@ def list_users(
     responses={409: {"model": ErrorResponse, "description": "Email already registered"}},
 )
 def create_user(payload: AdminUserCreate, service: AuthServiceDep) -> UserRead:
+    """Create a user account with an assigned role."""
     return service.register(payload)
 
 
@@ -69,6 +71,7 @@ def change_role(
     service: AuthServiceDep,
     user_id: int = UserId,
 ) -> UserRead:
+    """Change a user's access role."""
     return service.set_role(admin, user_id, payload.role)
 
 
@@ -87,4 +90,5 @@ def change_status(
     service: AuthServiceDep,
     user_id: int = UserId,
 ) -> UserRead:
+    """Activate or deactivate a user account."""
     return service.set_active(admin, user_id, payload.is_active)

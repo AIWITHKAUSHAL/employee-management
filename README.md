@@ -8,14 +8,77 @@ validation, auto-generated Swagger docs, structured logging and containerisation
 
 ---
 
+## Contents
+
+- [Features](#features)
+- [Technology stack](#technology-stack)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [API design](#1-api-design)
+- [Authentication and authorisation](#2-authentication--authorisation)
+- [Routes](#3-routes)
+- [Request validation](#4-request-validation)
+- [Swagger documentation](#5-swagger-documentation)
+- [Folder structure](#6-folder-structure)
+- [Dependency injection](#7-dependency-injection)
+- [Logging](#8-logging)
+- [Docker](#9-docker)
+- [Common commands](#common-commands)
+- [Troubleshooting](#troubleshooting)
+- [Curl examples](#curl-cheat-sheet)
+
+## Features
+
+- Employee create, read, replace, update, and delete operations
+- Case-insensitive search with department, status, designation, salary, and date filters
+- Whitelisted sorting and paginated list responses
+- Department head-count and average-salary statistics
+- User registration and administrator-managed accounts
+- OAuth2 password flow with signed JWT access and refresh tokens
+- Refresh-token rotation, replay detection, logout, and logout-all support
+- `admin` and `user` role-based permissions
+- Pydantic validation and a consistent JSON error format
+- Interactive Swagger UI, ReDoc, and OpenAPI documentation
+- SQLite by default, with a documented PostgreSQL path
+- Structured JSON logs, request correlation IDs, and response timing headers
+- Docker image, Docker Compose setup, health checks, linting, and automated tests
+
+## Technology stack
+
+| Area | Technology |
+|---|---|
+| API | Python 3.12, FastAPI 0.115, Uvicorn |
+| Validation and settings | Pydantic 2, pydantic-settings |
+| Database | SQLAlchemy 2, SQLite by default |
+| Authentication | OAuth2 password flow, PyJWT, bcrypt |
+| Testing and quality | pytest, HTTPX, Ruff |
+| Deployment | Multi-stage Docker build and Docker Compose |
+
+## Prerequisites
+
+For a local installation, install **Python 3.12 or newer** and `pip`. Docker and
+Docker Compose are only required for the container workflow. `curl` and `jq` are
+optional and are used by the command-line examples later in this document.
+
 ## Quick start
 
 ### Local
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env
+uvicorn app.main:app --reload
+```
+
+On Windows PowerShell, activate the environment with:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+Copy-Item .env.example .env
 uvicorn app.main:app --reload
 ```
 
@@ -29,15 +92,74 @@ and set a real `SECRET_KEY`; the app refuses to start in production without one.
 ### Docker
 
 ```bash
-docker compose up --build          # or: docker build -t employee-api . && docker run -p 8000:8000 employee-api
+docker compose up --build
 ```
+
+The API is available at **http://localhost:8000**. Employee and user data is stored
+in the named `employee_data` Docker volume and survives container recreation. Stop
+the service with `docker compose down`. Add `-v` only when you intentionally want to
+delete the stored database as well.
 
 ### Tests
 
 ```bash
-pytest -v      # 59 tests: CRUD, validation, search, filter, sort, pagination,
-               # error envelopes, JWT lifecycle, roles, refresh rotation & reuse detection
+pytest -v
+ruff check app tests
 ```
+
+The 59 tests cover CRUD, validation, search, filters, sorting, pagination, error
+responses, authentication, permissions, refresh-token rotation, and token replay.
+
+## Configuration
+
+Configuration is read from environment variables and from a local `.env` file. Copy
+`.env.example` for development and never commit the resulting `.env` file. Values in
+the process environment take precedence over values in `.env`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PROJECT_NAME` | `Employee Management API` | Name displayed in API documentation |
+| `VERSION` | `1.0.0` | Application and OpenAPI version |
+| `DESCRIPTION` | Production-style API description | OpenAPI description |
+| `ENVIRONMENT` | `development` | Runtime mode; `production` enables security checks |
+| `DEBUG` | `false` | Application debug flag |
+| `API_V1_PREFIX` | `/api/v1` | Prefix applied to all version 1 routes |
+| `DOCS_URL` | `/docs` | Swagger UI location |
+| `REDOC_URL` | `/redoc` | ReDoc location |
+| `OPENAPI_URL` | `/openapi.json` | Raw OpenAPI schema location |
+| `CORS_ORIGINS` | `*` | Comma-separated allowed browser origins |
+| `DATABASE_URL` | `sqlite:///./employees.db` | SQLAlchemy database connection URL |
+| `SQL_ECHO` | `false` | Log generated SQL when enabled |
+| `SEED_ON_STARTUP` | `true` | Create the initial admin and demo employees |
+| `DEFAULT_PAGE_SIZE` | `10` | Default number of employees per page |
+| `MAX_PAGE_SIZE` | `100` | Maximum accepted page size |
+| `SECRET_KEY` | Development-only placeholder | Key used to sign JWTs |
+| `JWT_ALGORITHM` | `HS256` | JWT signing algorithm |
+| `JWT_ISSUER` | `employee-management-api` | Required JWT issuer claim |
+| `JWT_AUDIENCE` | `employee-management-clients` | Required JWT audience claim |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | Access-token lifetime |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Refresh-token lifetime |
+| `BCRYPT_ROUNDS` | `12` | Password-hash work factor |
+| `FIRST_ADMIN_EMAIL` | `admin@example.com` | Bootstrap administrator email |
+| `FIRST_ADMIN_PASSWORD` | `Admin@12345` | Bootstrap administrator password |
+| `LOG_LEVEL` | `INFO` | Python logging level |
+| `LOG_JSON` | `true` | Emit structured JSON logs when true |
+
+For production, set `ENVIRONMENT=production`, generate a strong `SECRET_KEY`, provide
+specific trusted origins in `CORS_ORIGINS`, use a production database, and change the
+bootstrap password before deployment. The application refuses to start in production
+with the default signing key or wildcard CORS.
+
+Generate a signing key with:
+
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+SQLite tables and seed data are created automatically on startup. `SEED_ON_STARTUP`
+is safe to leave enabled because seed rows are only inserted when their tables are
+empty. This project currently uses `create_all()` rather than schema migrations; add
+Alembic before making production schema changes.
 
 ---
 
@@ -57,6 +179,12 @@ and status codes that carry meaning.
 
 ### Layered architecture
 
+![Employee Management API application flow](docs/app%20flow.png)
+
+The diagram above shows how a request moves from the client through middleware,
+authentication, routing, validation, business logic, and database access before the
+API returns a response.
+
 ```
 HTTP request
      │
@@ -71,7 +199,7 @@ HTTP request
 └─────┬───────┘  raises domain exceptions (never HTTP)
       │ depends on
       ▼
-┌─────────────┐  the only module that knows SQLAlchemy exists
+┌─────────────┐  owns database queries and persistence operations
 │ Repository  │  app/repositories/employee_repository.py
 └─────┬───────┘
       ▼
@@ -80,7 +208,8 @@ HTTP request
 
 The payoff: the router has no `try/except` and no SQL. The service has no HTTP.
 The repository has no business rules. Each layer is independently testable, and
-swapping SQLite for Postgres touches exactly one file.
+switching from SQLite to PostgreSQL requires a connection URL and database driver,
+not changes to the API or business-logic layers.
 
 ### The error envelope
 
@@ -172,6 +301,7 @@ curl http://localhost:8000/api/v1/employees -H "Authorization: Bearer $TOKEN"
 | `DELETE` | `/api/v1/employees/{id}` | Delete **(admin)** | `204` | `401`, `403`, `404` |
 | `POST` | `/api/v1/auth/register` | Sign up (role `user`) | `201` | `409`, `422` |
 | `POST` | `/api/v1/auth/login` | OAuth2 password flow | `200` | `401` |
+| `POST` | `/api/v1/auth/login/json` | JSON login for browser/mobile clients | `200` | `401` |
 | `POST` | `/api/v1/auth/refresh` | Rotate the token pair | `200` | `401` |
 | `POST` | `/api/v1/auth/logout` | Revoke this session | `200` | — |
 | `POST` | `/api/v1/auth/logout-all` | Revoke every session | `200` | `401` |
@@ -216,6 +346,29 @@ Pagination returns a `meta` block rather than a bare list, so the client can ren
 maps allowed names to ORM columns; anything else raises `InvalidSortFieldError` → `400`
 with the allowed list in `details`. Interpolating a user string into `ORDER BY` is an
 injection hole — this closes it.
+
+Allowed sort fields are `id`, `employee_code`, `full_name`, `email`, `department`,
+`designation`, `salary`, `status`, `date_of_joining`, and `created_at`.
+
+### Employee fields and valid values
+
+| Field | Required on create | Rules |
+|---|---|---|
+| `employee_code` | Yes | Unique; format `EMP-` followed by 4–6 digits |
+| `full_name` | Yes | 2–120 characters; letters, spaces, apostrophes, periods, and hyphens |
+| `email` | Yes | Valid and unique email; stored in lowercase |
+| `phone` | No | 7–15 digits; may contain spaces/hyphens and start with `+` |
+| `department` | Yes | `Engineering`, `HR`, `Sales`, `Finance`, `Marketing`, `Operations`, or `Support` |
+| `designation` | Yes | 2–100 characters |
+| `salary` | Yes | Greater than 0 and no more than 100,000,000 |
+| `status` | No | `Active`, `Probation`, `On Leave`, or `Resigned`; defaults to `Active` |
+| `date_of_joining` | Yes | Date from 1970 through today |
+| `manager_id` | No | Positive employee identifier or `null` |
+
+`employee_code` cannot be changed after creation. `PUT` requires the core editable
+fields (`full_name`, `email`, `department`, `designation`, `salary`, and
+`date_of_joining`); optional fields keep their documented defaults. `PATCH` accepts
+only the fields being changed and rejects an empty request body.
 
 ---
 
@@ -268,8 +421,8 @@ def at_least_one_field(self) -> "EmployeeUpdate":
 
 | Schema | Used for | Shape |
 |---|---|---|
-| `EmployeeCreate` | `POST` | all fields required, includes `employee_code` |
-| `EmployeeReplace` | `PUT` | all fields required, `employee_code` immutable |
+| `EmployeeCreate` | `POST` | core fields required, includes `employee_code`; optional phone, status, and manager |
+| `EmployeeReplace` | `PUT` | core fields required, `employee_code` immutable; optional phone, status, and manager |
 | `EmployeeUpdate` | `PATCH` | every field optional, ≥1 required |
 | `EmployeeRead` | responses | adds `id`, timestamps; `from_attributes=True` reads straight off the ORM row |
 
@@ -351,7 +504,7 @@ schema, the `409` schema and the `422` schema — all of it.
 ## 6. Folder structure
 
 ```
-employee-management-api/
+employee-management/
 ├── app/
 │   ├── main.py                     # app factory: middleware, docs, lifespan, routers
 │   │
@@ -375,7 +528,7 @@ employee-management-api/
 │   │   ├── employee.py             # Create / Replace / Update / Read
 │   │   └── auth.py                 # UserCreate, TokenPair, PasswordChange, ...
 │   │
-│   ├── repositories/               # data access — the only SQLAlchemy consumer
+│   ├── repositories/               # SQLAlchemy queries and persistence operations
 │   │   ├── employee_repository.py
 │   │   └── user_repository.py
 │   │
@@ -408,7 +561,7 @@ employee-management-api/
 
 **Why this shape:** files are grouped by *responsibility*, not by resource. Adding a
 `Department` resource means one new file in each of `models/`, `schemas/`,
-`repositories/`, `services/` and `endpoints/` — and nothing existing has to change.
+`repositories/`, `services/` and `endpoints/`, followed by registering its router.
 The alternative (`employee.py` holding model + schema + routes + queries) is faster
 for one resource and unmaintainable by the fifth.
 
@@ -478,7 +631,46 @@ those wheels — so no compiler or build cache ships in the final image.
 * `docker-compose.yml` mounts a named volume for the SQLite file, with a commented-out
   Postgres service ready to switch on
 
+To use PostgreSQL, uncomment the database service, update `DATABASE_URL`, and add a
+PostgreSQL driver such as `psycopg[binary]` to `requirements.txt`. The driver is not
+included in the current dependency set.
+
 ---
+
+## Common commands
+
+Run these commands from the directory containing `README.md`:
+
+| Command | Purpose |
+|---|---|
+| `make install` | Install application and development dependencies |
+| `make run` | Start the development server with auto-reload |
+| `make test` | Run the complete test suite |
+| `make lint` | Check `app/` and `tests/` with Ruff |
+| `make docker-build` | Build the production-style image |
+| `make docker-up` | Build and start the Compose service in the background |
+| `make docker-down` | Stop the Compose service without deleting its data volume |
+| `make clean` | Delete the local SQLite database and Python bytecode caches |
+
+The equivalent commands can be run directly with `pip`, `uvicorn`, `pytest`, `ruff`,
+and `docker compose` if `make` is not available.
+
+## Troubleshooting
+
+| Problem | Resolution |
+|---|---|
+| `ModuleNotFoundError: app` | Run Uvicorn or pytest from the project directory that contains `app/` |
+| Port 8000 is already in use | Stop the existing process or run `uvicorn app.main:app --reload --port 8001` |
+| Login returns `401` | Confirm the email/password and ensure the account is active; OAuth login uses form data with email in `username` |
+| A request returns `403` | The account is authenticated but lacks the required role; employee writes and all `/users` routes require `admin` |
+| A request returns `422` | Compare the request body with the field rules above or inspect `error.details` in the response |
+| Production startup fails | Set a random `SECRET_KEY` of at least 32 characters and replace wildcard CORS with explicit origins |
+| Demo data is missing | Set `SEED_ON_STARTUP=true` and restart with an empty database |
+| Local data must be reset | Stop the API and run `make clean`; the next startup recreates and seeds the database |
+| Docker data must be reset | Run `docker compose down -v`, then start the stack again; this intentionally deletes the named volume |
+
+For request-specific failures, copy the `X-Request-ID` response header and search for
+the same identifier in the application logs.
 
 ## Curl cheat-sheet
 
@@ -486,8 +678,11 @@ those wheels — so no compiler or build cache ships in the final image.
 BASE=http://localhost:8000/api/v1
 
 # Log in (OAuth2 password flow: form-encoded, field is called `username`)
-TOKEN=$(curl -s -X POST $BASE/auth/login \
-  -d "username=admin@example.com&password=Admin@12345" | jq -r .access_token)
+LOGIN_RESPONSE=$(curl -sS -X POST "$BASE/auth/login" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "username=admin@example.com&password=Admin@12345")
+TOKEN=$(printf '%s' "$LOGIN_RESPONSE" | jq -r .access_token)
+REFRESH=$(printf '%s' "$LOGIN_RESPONSE" | jq -r .refresh_token)
 AUTH="Authorization: Bearer $TOKEN"
 
 # Create (admin)
@@ -515,6 +710,13 @@ curl -X POST $BASE/auth/refresh -H "Content-Type: application/json" \
   -d "{\"refresh_token\":\"$REFRESH\"}"
 ```
 
+## Additional documentation
+
+- [Architecture notes](docs/ARCHITECTURE.md) explain the request lifecycle and layer boundaries.
+- [Authentication and authorisation](docs/AUTHENTICATION.md) explains password storage, JWT claims, rotation, and replay detection.
+- [Roadmap](docs/ROADMAP.md) covers migrations, rate limiting, caching, and asynchronous database access.
+- [Video script](docs/VIDEO_SCRIPT.md) provides a guided project walkthrough.
+
 ## Where to take it next
 
 Authentication is done. The remaining four — **Alembic migrations**, **rate limiting**,
@@ -525,3 +727,17 @@ concrete implementation sketches and the traps in each, in
 Do Alembic first: it is the only one of the four that fixes a correctness problem
 rather than an optimisation. `create_all()` creates missing tables but will never add
 a column, so the first production schema change has no path forward without it.
+
+## Main responsibility of each layer
+
+| Layer | Main responsibility |
+|---|---|
+| Frontend or client | Sends HTTP requests and displays the returned data or errors |
+| Middleware | Handles CORS and adds request IDs, response timing, and request logging |
+| Router | Selects the endpoint, accepts HTTP input, and returns the HTTP response |
+| Dependencies | Create database sessions, repositories, and services, and check authentication and roles |
+| Pydantic schema | Validates request data and controls the structure of response data |
+| Service | Applies application business rules and coordinates repository operations |
+| Repository | Creates SQLAlchemy queries and reads or writes database records |
+| Database | Stores employees, users, and refresh-token records |
+| Exception handler | Converts validation, application, and database errors into a consistent JSON response |

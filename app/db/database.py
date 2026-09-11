@@ -35,6 +35,7 @@ def get_session() -> Generator[Session, None, None]:
 
 
 def create_tables() -> None:
+    """Create all registered database tables."""
     from app.models import employee, user  # noqa: F401  (registers the mappers)
 
     Base.metadata.create_all(bind=engine)

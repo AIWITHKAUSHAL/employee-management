@@ -10,6 +10,7 @@ from app.db.database import Base
 
 
 class Department(str, Enum):
+    """List the departments available to employees."""
     ENGINEERING = "Engineering"
     HR = "HR"
     SALES = "Sales"
@@ -20,6 +21,7 @@ class Department(str, Enum):
 
 
 class EmploymentStatus(str, Enum):
+    """List the supported employment states."""
     ACTIVE = "Active"
     PROBATION = "Probation"
     ON_LEAVE = "On Leave"
@@ -27,6 +29,7 @@ class EmploymentStatus(str, Enum):
 
 
 class Employee(Base):
+    """Store an employee record in the database."""
     __tablename__ = "employees"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -51,4 +54,5 @@ class Employee(Base):
     )
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        """Return a readable representation of the employee."""
         return f"<Employee id={self.id} code={self.employee_code} name={self.full_name!r}>"

@@ -37,6 +37,7 @@ router = APIRouter(
     responses={409: {"model": ErrorResponse, "description": "Email already registered"}},
 )
 def register(payload: UserCreate, service: AuthServiceDep) -> UserRead:
+    """Register a new user account."""
     return service.register(payload)
 
 
@@ -57,6 +58,7 @@ def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     service: AuthServiceDep,
 ) -> TokenPair:
+    """Authenticate OAuth form credentials and return access tokens."""
     return service.login(form_data.username, form_data.password)
 
 
@@ -68,6 +70,7 @@ def login(
     responses={401: {"model": ErrorResponse, "description": "Incorrect email or password"}},
 )
 def login_json(payload: LoginRequest, service: AuthServiceDep) -> TokenPair:
+    """Authenticate JSON credentials and return access tokens."""
     return service.login(payload.email, payload.password)
 
 
@@ -84,6 +87,7 @@ def login_json(payload: LoginRequest, service: AuthServiceDep) -> TokenPair:
     responses={401: {"model": ErrorResponse, "description": "Invalid, expired or reused token"}},
 )
 def refresh(payload: RefreshRequest, service: AuthServiceDep) -> TokenPair:
+    """Replace a valid refresh token with a new token pair."""
     return service.refresh(payload.refresh_token)
 
 
@@ -96,6 +100,7 @@ def refresh(payload: RefreshRequest, service: AuthServiceDep) -> TokenPair:
     ),
 )
 def logout(payload: RefreshRequest, service: AuthServiceDep) -> MessageResponse:
+    """Revoke the supplied refresh token."""
     service.logout(payload.refresh_token)
     return MessageResponse(message="Logged out.")
 
@@ -107,6 +112,7 @@ def logout(payload: RefreshRequest, service: AuthServiceDep) -> MessageResponse:
     responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
 )
 def logout_all(user: ActiveUser, service: AuthServiceDep) -> MessageResponse:
+    """Revoke every active session for the current user."""
     count = service.logout_everywhere(user.id)
     return MessageResponse(message=f"Revoked {count} active session(s).")
 
@@ -119,6 +125,7 @@ def logout_all(user: ActiveUser, service: AuthServiceDep) -> MessageResponse:
     responses={401: {"model": ErrorResponse, "description": "Not authenticated"}},
 )
 def me(user: CurrentUser) -> UserRead:
+    """Return the current authenticated user's profile."""
     return UserRead.model_validate(user)
 
 
@@ -132,5 +139,6 @@ def me(user: CurrentUser) -> UserRead:
 def change_password(
     payload: PasswordChange, user: ActiveUser, service: AuthServiceDep
 ) -> MessageResponse:
+    """Change the current user's password."""
     service.change_password(user, payload.current_password, payload.new_password)
     return MessageResponse(message="Password updated. Please log in again.")

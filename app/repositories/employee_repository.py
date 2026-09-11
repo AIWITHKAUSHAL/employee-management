@@ -31,17 +31,21 @@ class EmployeeRepository:
     """CRUD + query building for the `employees` table."""
 
     def __init__(self, session: Session) -> None:
+        """Initialize the employee repository."""
         self.session = session
 
     # ------------------------------------------------------------------ reads
     def get_by_id(self, employee_id: int) -> Employee | None:
+        """Return an employee by identifier, if one exists."""
         return self.session.get(Employee, employee_id)
 
     def get_by_email(self, email: str) -> Employee | None:
+        """Return an employee by email address, if one exists."""
         stmt = select(Employee).where(func.lower(Employee.email) == email.lower())
         return self.session.scalars(stmt).first()
 
     def get_by_code(self, code: str) -> Employee | None:
+        """Return an employee by employee code, if one exists."""
         stmt = select(Employee).where(Employee.employee_code == code.upper())
         return self.session.scalars(stmt).first()
 
@@ -56,6 +60,7 @@ class EmployeeRepository:
         joined_after: date | None = None,
         joined_before: date | None = None,
     ) -> Select[tuple[Employee]]:
+        """Build the reusable employee query with manager details."""
         stmt = select(Employee)
 
         # --- Search: case-insensitive partial match across the useful columns
@@ -112,6 +117,7 @@ class EmployeeRepository:
         return list(self.session.scalars(stmt).all()), total
 
     def department_stats(self) -> list[tuple[str, int, float]]:
+        """Return employee counts and average salaries by department."""
         stmt = (
             select(
                 Employee.department,
@@ -124,16 +130,19 @@ class EmployeeRepository:
         return [(row[0], row[1], float(row[2])) for row in self.session.execute(stmt).all()]
 
     def count(self) -> int:
+        """Return the total number of stored records."""
         return self.session.scalar(select(func.count()).select_from(Employee)) or 0
 
     # ----------------------------------------------------------------- writes
     def create(self, employee: Employee) -> Employee:
+        """Save and return a new employee."""
         self.session.add(employee)
         self.session.commit()
         self.session.refresh(employee)
         return employee
 
     def update(self, employee: Employee, data: dict[str, Any]) -> Employee:
+        """Apply changes and return the updated employee."""
         for field, value in data.items():
             setattr(employee, field, value)
         self.session.commit()
@@ -141,9 +150,11 @@ class EmployeeRepository:
         return employee
 
     def delete(self, employee: Employee) -> None:
+        """Delete the supplied employee."""
         self.session.delete(employee)
         self.session.commit()
 
     def bulk_create(self, employees: list[Employee]) -> None:
+        """Save multiple records in one transaction."""
         self.session.add_all(employees)
         self.session.commit()

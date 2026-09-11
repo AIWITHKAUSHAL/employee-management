@@ -17,6 +17,7 @@ class Role(str, Enum):
 
 
 class User(Base):
+    """Store a user account and its access settings."""
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
@@ -43,9 +44,11 @@ class User(Base):
 
     @property
     def is_admin(self) -> bool:
+        """Return whether this user has administrator access."""
         return self.role == Role.ADMIN.value
 
     def __repr__(self) -> str:  # pragma: no cover
+        """Return a readable representation of the user."""
         return f"<User id={self.id} email={self.email!r} role={self.role}>"
 
 
@@ -78,4 +81,5 @@ class RefreshToken(Base):
 
     @property
     def is_revoked(self) -> bool:
+        """Return whether this refresh token can no longer be used."""
         return self.revoked_at is not None

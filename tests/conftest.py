@@ -41,6 +41,7 @@ def app_instance() -> Generator:
     Base.metadata.create_all(bind=engine)
 
     def override_get_db() -> Generator[Session, None, None]:
+        """Provide a test database session to application dependencies."""
         session = TestingSession()
         try:
             yield session
@@ -64,6 +65,7 @@ def anon_client(app_instance) -> Generator[TestClient, None, None]:
 
 
 def _register_and_login(client: TestClient, credentials: dict, promote_with: str | None = None):
+    """Register a test user and return login tokens."""
     client.post("/api/v1/auth/register", json=credentials)
     response = client.post(
         "/api/v1/auth/login",
@@ -101,6 +103,7 @@ def admin_tokens(anon_client: TestClient) -> dict:
 
 @pytest.fixture()
 def user_tokens(anon_client: TestClient) -> dict:
+    """Return authentication tokens for a regular test user."""
     return _register_and_login(anon_client, USER)
 
 
@@ -124,6 +127,7 @@ def user_client(app_instance, user_tokens) -> Generator[TestClient, None, None]:
 
 @pytest.fixture()
 def sample_payload() -> dict:
+    """Return valid sample data for employee tests."""
     return {
         "employee_code": "EMP-2001",
         "full_name": "Aarav Sharma",

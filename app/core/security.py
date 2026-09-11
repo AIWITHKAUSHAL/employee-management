@@ -87,6 +87,7 @@ def _create_token(
 
 
 def create_access_token(user_id: int, role: str, email: str) -> tuple[str, datetime]:
+    """Create a signed access token for a user."""
     token, _, expires_at = _create_token(
         subject=str(user_id),
         token_type="access",

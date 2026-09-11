@@ -59,10 +59,12 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
+        """Return configured CORS origins as a clean list."""
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     @property
     def is_production(self) -> bool:
+        """Return whether the app is running in production."""
         return self.ENVIRONMENT.lower() in {"production", "prod"}
 
     @model_validator(mode="after")

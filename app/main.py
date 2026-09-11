@@ -88,6 +88,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    """Build and configure the FastAPI application."""
     app = FastAPI(
         title=settings.PROJECT_NAME,
         description=DESCRIPTION,
@@ -117,6 +118,7 @@ def create_app() -> FastAPI:
 
     @app.get("/", include_in_schema=False)
     def root() -> RedirectResponse:
+        """Return basic API information and useful links."""
         return RedirectResponse(url=settings.DOCS_URL)
 
     return app

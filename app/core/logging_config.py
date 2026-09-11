@@ -13,6 +13,7 @@ class RequestIdFilter(logging.Filter):
     """Injects the current request id into every log record."""
 
     def filter(self, record: logging.LogRecord) -> bool:  # noqa: A003
+        """Add the current request identifier to a log record."""
         record.request_id = request_id_ctx.get()
         return True
 
@@ -21,6 +22,7 @@ class JsonFormatter(logging.Formatter):
     """One JSON object per line - friendly for Docker / ELK / CloudWatch."""
 
     def format(self, record: logging.LogRecord) -> str:
+        """Format a log record as structured JSON."""
         payload = {
             "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
             "level": record.levelname,
@@ -61,4 +63,5 @@ def setup_logging(level: str = "INFO", json_logs: bool = True) -> None:
 
 
 def get_logger(name: str) -> logging.Logger:
+    """Return a logger with the requested name."""
     return logging.getLogger(name)

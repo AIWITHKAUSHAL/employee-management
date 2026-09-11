@@ -2,12 +2,14 @@
 
 
 def _create(client, payload, **overrides):
+    """Create an employee through the test client."""
     body = {**payload, **overrides}
     return client.post("/api/v1/employees", json=body)
 
 
 # ----------------------------------------------------------------- CRUD ---
 def test_create_employee(client, sample_payload):
+    """Verify the create employee behavior."""
     response = _create(client, sample_payload)
     assert response.status_code == 201
     body = response.json()
@@ -17,6 +19,7 @@ def test_create_employee(client, sample_payload):
 
 
 def test_get_employee(client, sample_payload):
+    """Verify the get employee behavior."""
     employee_id = _create(client, sample_payload).json()["id"]
     response = client.get(f"/api/v1/employees/{employee_id}")
     assert response.status_code == 200
@@ -24,6 +27,7 @@ def test_get_employee(client, sample_payload):
 
 
 def test_get_missing_employee_returns_404_envelope(client):
+    """Verify the get missing employee returns 404 envelope behavior."""
     response = client.get("/api/v1/employees/9999")
     assert response.status_code == 404
     body = response.json()
@@ -33,6 +37,7 @@ def test_get_missing_employee_returns_404_envelope(client):
 
 
 def test_patch_employee(client, sample_payload):
+    """Verify the patch employee behavior."""
     employee_id = _create(client, sample_payload).json()["id"]
     response = client.patch(f"/api/v1/employees/{employee_id}", json={"salary": 1250000})
     assert response.status_code == 200
@@ -40,6 +45,7 @@ def test_patch_employee(client, sample_payload):
 
 
 def test_put_replaces_employee(client, sample_payload):
+    """Verify the put replaces employee behavior."""
     employee_id = _create(client, sample_payload).json()["id"]
     replacement = {k: v for k, v in sample_payload.items() if k != "employee_code"}
     replacement["designation"] = "Staff Engineer"
@@ -49,6 +55,7 @@ def test_put_replaces_employee(client, sample_payload):
 
 
 def test_delete_employee(client, sample_payload):
+    """Verify the delete employee behavior."""
     employee_id = _create(client, sample_payload).json()["id"]
     assert client.delete(f"/api/v1/employees/{employee_id}").status_code == 204
     assert client.get(f"/api/v1/employees/{employee_id}").status_code == 404
@@ -56,29 +63,35 @@ def test_delete_employee(client, sample_payload):
 
 # ----------------------------------------------------------- validation ---
 def test_invalid_email_returns_422(client, sample_payload):
+    """Verify the invalid email returns 422 behavior."""
     response = _create(client, sample_payload, email="not-an-email")
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
 
 
 def test_negative_salary_rejected(client, sample_payload):
+    """Verify the negative salary rejected behavior."""
     assert _create(client, sample_payload, salary=-1).status_code == 422
 
 
 def test_future_joining_date_rejected(client, sample_payload):
+    """Verify the future joining date rejected behavior."""
     assert _create(client, sample_payload, date_of_joining="2099-01-01").status_code == 422
 
 
 def test_bad_employee_code_rejected(client, sample_payload):
+    """Verify the bad employee code rejected behavior."""
     assert _create(client, sample_payload, employee_code="XYZ-1").status_code == 422
 
 
 def test_empty_patch_rejected(client, sample_payload):
+    """Verify the empty patch rejected behavior."""
     employee_id = _create(client, sample_payload).json()["id"]
     assert client.patch(f"/api/v1/employees/{employee_id}", json={}).status_code == 422
 
 
 def test_duplicate_email_returns_409(client, sample_payload):
+    """Verify the duplicate email returns 409 behavior."""
     _create(client, sample_payload)
     response = _create(client, sample_payload, employee_code="EMP-2002")
     assert response.status_code == 409
@@ -108,6 +121,7 @@ def _seed_many(client, sample_payload, count=15):
 
 
 def test_pagination(client, sample_payload):
+    """Verify the pagination behavior."""
     _seed_many(client, sample_payload)
     response = client.get("/api/v1/employees?page=2&size=5")
     body = response.json()
@@ -120,6 +134,7 @@ def test_pagination(client, sample_payload):
 
 
 def test_search(client, sample_payload):
+    """Verify the search behavior."""
     _seed_many(client, sample_payload)
     body = client.get("/api/v1/employees?q=charlie").json()
     assert body["meta"]["total"] == 1
@@ -127,6 +142,7 @@ def test_search(client, sample_payload):
 
 
 def test_filter_by_department_and_salary(client, sample_payload):
+    """Verify the filter by department and salary behavior."""
     _seed_many(client, sample_payload)
     body = client.get("/api/v1/employees?department=Sales&min_salary=600000").json()
     assert body["meta"]["total"] > 0
@@ -134,6 +150,7 @@ def test_filter_by_department_and_salary(client, sample_payload):
 
 
 def test_sorting_desc(client, sample_payload):
+    """Verify the sorting desc behavior."""
     _seed_many(client, sample_payload)
     items = client.get("/api/v1/employees?sort_by=salary&sort_order=desc&size=100").json()["items"]
     salaries = [e["salary"] for e in items]
@@ -141,16 +158,19 @@ def test_sorting_desc(client, sample_payload):
 
 
 def test_invalid_sort_field_returns_400(client):
+    """Verify the invalid sort field returns 400 behavior."""
     response = client.get("/api/v1/employees?sort_by=drop_table")
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "invalid_sort_field"
 
 
 def test_page_size_limit_enforced(client):
+    """Verify the page size limit enforced behavior."""
     assert client.get("/api/v1/employees?size=5000").status_code == 422
 
 
 def test_stats_endpoint(client, sample_payload):
+    """Verify the stats endpoint behavior."""
     _seed_many(client, sample_payload)
     body = client.get("/api/v1/employees/stats").json()
     assert body["total_employees"] == 15
@@ -159,15 +179,18 @@ def test_stats_endpoint(client, sample_payload):
 
 # ---------------------------------------------------------------- misc ---
 def test_health(client):
+    """Verify the health behavior."""
     assert client.get("/api/v1/health").json()["status"] == "ok"
     assert client.get("/api/v1/health/ready").json()["database"] == "reachable"
 
 
 def test_request_id_header_present(client):
+    """Verify the request id header present behavior."""
     assert client.get("/api/v1/health").headers.get("X-Request-ID")
 
 
 def test_openapi_schema_generated(client):
+    """Verify the openapi schema generated behavior."""
     schema = client.get("/openapi.json").json()
     assert schema["info"]["title"] == "Employee Management API"
     assert "/api/v1/employees" in schema["paths"]

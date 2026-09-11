@@ -13,11 +13,13 @@ REFRESH = "/api/v1/auth/refresh"
 
 
 def _login(client, creds):
+    """Log in a test user with the supplied credentials."""
     return client.post(LOGIN, data={"username": creds["email"], "password": creds["password"]})
 
 
 # ------------------------------------------------------------ registration ---
 def test_register_returns_user_without_password(anon_client):
+    """Verify the register returns user without password behavior."""
     response = anon_client.post(REGISTER, json=USER)
     assert response.status_code == 201
     body = response.json()
@@ -28,6 +30,7 @@ def test_register_returns_user_without_password(anon_client):
 
 
 def test_password_is_hashed_not_stored_plaintext(anon_client, app_instance):
+    """Verify the password is hashed not stored plaintext behavior."""
     from app.api.deps import get_db
     from app.repositories.user_repository import UserRepository
 
@@ -43,6 +46,7 @@ def test_password_is_hashed_not_stored_plaintext(anon_client, app_instance):
 
 
 def test_duplicate_email_returns_409(anon_client):
+    """Verify the duplicate email returns 409 behavior."""
     anon_client.post(REGISTER, json=USER)
     response = anon_client.post(REGISTER, json=USER)
     assert response.status_code == 409
@@ -55,17 +59,20 @@ def test_duplicate_email_returns_409(anon_client):
     ids=["too-short", "no-upper", "no-lower", "no-digit", "no-special"],
 )
 def test_weak_passwords_rejected(anon_client, password):
+    """Verify the weak passwords rejected behavior."""
     response = anon_client.post(REGISTER, json={**USER, "password": password})
     assert response.status_code == 422
 
 
 def test_password_over_72_bytes_rejected(anon_client):
+    """Verify the password over 72 bytes rejected behavior."""
     response = anon_client.post(REGISTER, json={**USER, "password": "A1!a" * 20})
     assert response.status_code == 422
 
 
 # -------------------------------------------------------------------- login ---
 def test_login_returns_token_pair(anon_client):
+    """Verify the login returns token pair behavior."""
     anon_client.post(REGISTER, json=USER)
     response = _login(anon_client, USER)
     assert response.status_code == 200
@@ -76,6 +83,7 @@ def test_login_returns_token_pair(anon_client):
 
 
 def test_login_json_variant(anon_client):
+    """Verify the login json variant behavior."""
     anon_client.post(REGISTER, json=USER)
     response = anon_client.post(
         "/api/v1/auth/login/json", json={"email": USER["email"], "password": USER["password"]}
@@ -84,6 +92,7 @@ def test_login_json_variant(anon_client):
 
 
 def test_wrong_password_returns_401(anon_client):
+    """Verify the wrong password returns 401 behavior."""
     anon_client.post(REGISTER, json=USER)
     response = anon_client.post(LOGIN, data={"username": USER["email"], "password": "Wrong@1234"})
     assert response.status_code == 401
@@ -91,6 +100,7 @@ def test_wrong_password_returns_401(anon_client):
 
 
 def test_unknown_email_gives_same_error_as_wrong_password(anon_client):
+    """Verify the unknown email gives same error as wrong password behavior."""
     anon_client.post(REGISTER, json=USER)
     unknown = anon_client.post(LOGIN, data={"username": "nobody@test.com", "password": "Any@12345"})
     wrong = anon_client.post(LOGIN, data={"username": USER["email"], "password": "Wrong@1234"})
@@ -101,12 +111,14 @@ def test_unknown_email_gives_same_error_as_wrong_password(anon_client):
 
 # ---------------------------------------------------------- protected routes ---
 def test_protected_route_without_token_returns_401(anon_client):
+    """Verify the protected route without token returns 401 behavior."""
     response = anon_client.get("/api/v1/employees")
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "not_authenticated"
 
 
 def test_protected_route_with_garbage_token(anon_client):
+    """Verify the protected route with garbage token behavior."""
     response = anon_client.get(
         "/api/v1/employees", headers={"Authorization": "Bearer not-a-real-jwt"}
     )
@@ -115,6 +127,7 @@ def test_protected_route_with_garbage_token(anon_client):
 
 
 def test_expired_access_token_returns_401(anon_client, monkeypatch):
+    """Verify the expired access token returns 401 behavior."""
     anon_client.post(REGISTER, json=USER)
     from app.core import security
 
@@ -139,6 +152,7 @@ def test_refresh_token_rejected_at_a_protected_route(anon_client):
 
 
 def test_me_endpoint(user_client):
+    """Verify the me endpoint behavior."""
     body = user_client.get("/api/v1/auth/me").json()
     assert body["email"] == USER["email"]
     assert body["role"] == "user"
@@ -146,11 +160,13 @@ def test_me_endpoint(user_client):
 
 # ----------------------------------------------------------- role-based access ---
 def test_user_can_read_employees(user_client, client, sample_payload):
+    """Verify the user can read employees behavior."""
     client.post("/api/v1/employees", json=sample_payload)
     assert user_client.get("/api/v1/employees").status_code == 200
 
 
 def test_user_cannot_create_employee(user_client, sample_payload):
+    """Verify the user cannot create employee behavior."""
     response = user_client.post("/api/v1/employees", json=sample_payload)
     assert response.status_code == 403
     body = response.json()
@@ -159,24 +175,29 @@ def test_user_cannot_create_employee(user_client, sample_payload):
 
 
 def test_user_cannot_delete_employee(user_client, client, sample_payload):
+    """Verify the user cannot delete employee behavior."""
     employee_id = client.post("/api/v1/employees", json=sample_payload).json()["id"]
     assert user_client.delete(f"/api/v1/employees/{employee_id}").status_code == 403
 
 
 def test_admin_can_create_employee(client, sample_payload):
+    """Verify the admin can create employee behavior."""
     assert client.post("/api/v1/employees", json=sample_payload).status_code == 201
 
 
 def test_user_cannot_list_accounts(user_client):
+    """Verify the user cannot list accounts behavior."""
     assert user_client.get("/api/v1/users").status_code == 403
 
 
 def test_admin_can_list_accounts(client):
+    """Verify the admin can list accounts behavior."""
     body = client.get("/api/v1/users").json()
     assert body["meta"]["total"] >= 1
 
 
 def test_admin_can_promote_user(client, anon_client):
+    """Verify the admin can promote user behavior."""
     anon_client.post(REGISTER, json=USER)
     user_id = client.get(f"/api/v1/users?search={USER['email']}").json()["items"][0]["id"]
     response = client.patch(f"/api/v1/users/{user_id}/role", json={"role": "admin"})
@@ -185,11 +206,13 @@ def test_admin_can_promote_user(client, anon_client):
 
 
 def test_admin_cannot_demote_self(client, admin_tokens):
+    """Verify the admin cannot demote self behavior."""
     me_id = client.get("/api/v1/auth/me").json()["id"]
     assert client.patch(f"/api/v1/users/{me_id}/role", json={"role": "user"}).status_code == 403
 
 
 def test_deactivated_user_is_locked_out(client, anon_client, user_tokens):
+    """Verify the deactivated user is locked out behavior."""
     user_id = client.get(f"/api/v1/users?search={USER['email']}").json()["items"][0]["id"]
     status_response = client.patch(f"/api/v1/users/{user_id}/status", json={"is_active": False})
     assert status_response.status_code == 200
@@ -203,6 +226,7 @@ def test_deactivated_user_is_locked_out(client, anon_client, user_tokens):
 
 # --------------------------------------------------------- refresh lifecycle ---
 def test_refresh_returns_a_new_pair(anon_client):
+    """Verify the refresh returns a new pair behavior."""
     anon_client.post(REGISTER, json=USER)
     tokens = _login(anon_client, USER).json()
     time.sleep(1)  # ensure a different `iat`, so the new access token differs
@@ -214,6 +238,7 @@ def test_refresh_returns_a_new_pair(anon_client):
 
 
 def test_rotated_refresh_token_cannot_be_reused(anon_client):
+    """Verify the rotated refresh token cannot be reused behavior."""
     anon_client.post(REGISTER, json=USER)
     original = _login(anon_client, USER).json()["refresh_token"]
     anon_client.post(REFRESH, json={"refresh_token": original})           # burns it
@@ -236,6 +261,7 @@ def test_reuse_detection_revokes_the_whole_family(anon_client):
 
 
 def test_access_token_rejected_at_refresh_endpoint(anon_client):
+    """Verify the access token rejected at refresh endpoint behavior."""
     anon_client.post(REGISTER, json=USER)
     access_token = _login(anon_client, USER).json()["access_token"]
     response = anon_client.post(REFRESH, json={"refresh_token": access_token})
@@ -243,6 +269,7 @@ def test_access_token_rejected_at_refresh_endpoint(anon_client):
 
 
 def test_logout_revokes_the_refresh_token(anon_client):
+    """Verify the logout revokes the refresh token behavior."""
     anon_client.post(REGISTER, json=USER)
     tokens = _login(anon_client, USER).json()
     logout_response = anon_client.post(
@@ -256,6 +283,7 @@ def test_logout_revokes_the_refresh_token(anon_client):
 
 
 def test_logout_all_revokes_every_session(anon_client, user_client):
+    """Verify the logout all revokes every session behavior."""
     session_two = _login(anon_client, USER).json()
     assert user_client.post("/api/v1/auth/logout-all").status_code == 200
     refresh_response = anon_client.post(
@@ -266,6 +294,7 @@ def test_logout_all_revokes_every_session(anon_client, user_client):
 
 # --------------------------------------------------------- password change ---
 def test_change_password_and_relogin(anon_client, user_client):
+    """Verify the change password and relogin behavior."""
     new_password = "Brand@New9999"
     response = user_client.post(
         "/api/v1/auth/change-password",
@@ -279,6 +308,7 @@ def test_change_password_and_relogin(anon_client, user_client):
 
 
 def test_change_password_with_wrong_current_password(user_client):
+    """Verify the change password with wrong current password behavior."""
     response = user_client.post(
         "/api/v1/auth/change-password",
         json={"current_password": "Nope@12345", "new_password": "Brand@New9999"},
@@ -287,6 +317,7 @@ def test_change_password_with_wrong_current_password(user_client):
 
 
 def test_change_password_revokes_sessions(anon_client, user_client, user_tokens):
+    """Verify the change password revokes sessions behavior."""
     user_client.post(
         "/api/v1/auth/change-password",
         json={"current_password": USER["password"], "new_password": "Brand@New9999"},
@@ -297,6 +328,7 @@ def test_change_password_revokes_sessions(anon_client, user_client, user_tokens)
 
 # --------------------------------------------------------------- swagger ---
 def test_openapi_documents_the_security_scheme(anon_client):
+    """Verify the openapi documents the security scheme behavior."""
     schema = anon_client.get("/openapi.json").json()
     assert "OAuth2PasswordBearer" in schema["components"]["securitySchemes"]
     scheme = schema["components"]["securitySchemes"]["OAuth2PasswordBearer"]

@@ -57,6 +57,7 @@ EmployeeId = Path(..., gt=0, description="Primary key of the employee.", example
     },
 )
 def create_employee(payload: EmployeeCreate, service: EmployeeServiceDep) -> EmployeeRead:
+    """Create a new employee record."""
     return service.create(payload)
 
 
@@ -80,6 +81,7 @@ def list_employees(
     sorting: Sorting,
     filters: Filters,
 ) -> Page[EmployeeRead]:
+    """Return a filtered and paginated employee list."""
     return service.list(
         page=pagination.page,
         size=pagination.size,
@@ -104,6 +106,7 @@ def search_employees(
     sorting: Sorting,
     filters: Filters,
 ) -> Page[EmployeeRead]:
+    """Search employees by name, email, code, or designation."""
     return service.list(
         page=pagination.page,
         size=pagination.size,
@@ -119,6 +122,7 @@ def search_employees(
     summary="Head-count and average salary per department",
 )
 def employee_stats(service: EmployeeServiceDep) -> EmployeeStats:
+    """Return employee totals grouped by department."""
     return service.stats()
 
 
@@ -129,6 +133,7 @@ def employee_stats(service: EmployeeServiceDep) -> EmployeeStats:
     responses={404: {"model": ErrorResponse, "description": "Employee not found"}},
 )
 def get_employee(service: EmployeeServiceDep, employee_id: int = EmployeeId) -> EmployeeRead:
+    """Return one employee by identifier."""
     return service.get(employee_id)
 
 
@@ -149,6 +154,7 @@ def replace_employee(
     service: EmployeeServiceDep,
     employee_id: int = EmployeeId,
 ) -> EmployeeRead:
+    """Replace all editable fields of an employee."""
     return service.replace(employee_id, payload)
 
 
@@ -169,6 +175,7 @@ def update_employee(
     service: EmployeeServiceDep,
     employee_id: int = EmployeeId,
 ) -> EmployeeRead:
+    """Update the supplied fields of an employee."""
     return service.update(employee_id, payload)
 
 
@@ -180,4 +187,5 @@ def update_employee(
     responses={404: {"model": ErrorResponse, "description": "Employee not found"}},
 )
 def delete_employee(service: EmployeeServiceDep, employee_id: int = EmployeeId) -> None:
+    """Delete an employee record."""
     service.delete(employee_id)

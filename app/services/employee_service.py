@@ -29,11 +29,15 @@ logger = get_logger(__name__)
 
 
 class EmployeeService:
+    """Apply employee business rules and coordinate data access."""
+
     def __init__(self, repository: EmployeeRepository) -> None:
+        """Initialize the employee service."""
         self.repository = repository
 
     # ------------------------------------------------------------------ read
     def get(self, employee_id: int) -> EmployeeRead:
+        """Return an employee or raise an error when it does not exist."""
         employee = self.repository.get_by_id(employee_id)
         if employee is None:
             raise EmployeeNotFoundError(employee_id)
@@ -48,6 +52,7 @@ class EmployeeService:
         sort_order: str,
         filters: dict[str, Any],
     ) -> Page[EmployeeRead]:
+        """Return employees matching the requested filters and pagination."""
         if sort_by not in SORTABLE_FIELDS:
             raise InvalidSortFieldError(sort_by, list(SORTABLE_FIELDS))
 
@@ -62,6 +67,7 @@ class EmployeeService:
         return Page.create(items=items, total=total, page=page, size=size)
 
     def stats(self) -> EmployeeStats:
+        """Build employee statistics grouped by department."""
         rows = self.repository.department_stats()
         return EmployeeStats(
             total_employees=self.repository.count(),
@@ -75,6 +81,7 @@ class EmployeeService:
 
     # ----------------------------------------------------------------- write
     def create(self, payload: EmployeeCreate) -> EmployeeRead:
+        """Validate, create, and return a new employee."""
         self._ensure_unique_code(payload.employee_code)
         self._ensure_unique_email(payload.email)
 
@@ -84,6 +91,7 @@ class EmployeeService:
         return EmployeeRead.model_validate(created)
 
     def replace(self, employee_id: int, payload: EmployeeReplace) -> EmployeeRead:
+        """Replace all editable data for an employee."""
         employee = self.repository.get_by_id(employee_id)
         if employee is None:
             raise EmployeeNotFoundError(employee_id)
@@ -94,6 +102,7 @@ class EmployeeService:
         return EmployeeRead.model_validate(updated)
 
     def update(self, employee_id: int, payload: EmployeeUpdate) -> EmployeeRead:
+        """Update selected employee fields after checking uniqueness."""
         employee = self.repository.get_by_id(employee_id)
         if employee is None:
             raise EmployeeNotFoundError(employee_id)
@@ -110,6 +119,7 @@ class EmployeeService:
         return EmployeeRead.model_validate(updated)
 
     def delete(self, employee_id: int) -> None:
+        """Delete an employee or report that it does not exist."""
         employee = self.repository.get_by_id(employee_id)
         if employee is None:
             raise EmployeeNotFoundError(employee_id)
@@ -118,10 +128,12 @@ class EmployeeService:
 
     # ------------------------------------------------------------ guardrails
     def _ensure_unique_code(self, code: str) -> None:
+        """Ensure no other employee uses the supplied code."""
         if self.repository.get_by_code(code):
             raise DuplicateEmployeeError("employee_code", code)
 
     def _ensure_unique_email(self, email: str, exclude_id: int | None = None) -> None:
+        """Ensure no other employee uses the supplied email."""
         existing = self.repository.get_by_email(email)
         if existing and existing.id != exclude_id:
             raise DuplicateEmployeeError("email", email)

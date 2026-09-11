@@ -14,6 +14,7 @@ Password = Field(..., min_length=8, max_length=72, examples=["Str0ng!Passw0rd"])
 
 
 def validate_password_strength(value: str) -> str:
+    """Ensure a password meets the required security rules."""
     if len(value.encode("utf-8")) > 72:
         raise ValueError("password must be at most 72 bytes")
     checks = {
@@ -30,6 +31,7 @@ def validate_password_strength(value: str) -> str:
 
 # ------------------------------------------------------------------ users ---
 class UserCreate(BaseModel):
+    """Describe the details required to register a user."""
     model_config = ConfigDict(str_strip_whitespace=True, use_enum_values=True)
 
     email: EmailStr = Field(..., description="Login identifier. Must be unique.")
@@ -39,16 +41,19 @@ class UserCreate(BaseModel):
     @field_validator("email")
     @classmethod
     def lower_email(cls, value: str) -> str:
+        """Normalize the email address to lowercase."""
         return value.lower()
 
     @field_validator("full_name")
     @classmethod
     def validate_name(cls, value: str) -> str:
+        """Validate and normalize the supplied name."""
         return clean_name(value)
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, value: str) -> str:
+        """Validate that the password meets security rules."""
         return validate_password_strength(value)
 
 
@@ -59,6 +64,7 @@ class AdminUserCreate(UserCreate):
 
 
 class UserRead(BaseModel):
+    """Describe the safe user details returned by the API."""
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -71,20 +77,24 @@ class UserRead(BaseModel):
 
 
 class UserRoleUpdate(BaseModel):
+    """Describe a request to change a user's role."""
     role: Role = Field(..., description="New role for this user.")
 
 
 class UserStatusUpdate(BaseModel):
+    """Describe a request to activate or deactivate a user."""
     is_active: bool = Field(..., description="Set false to deactivate the account.")
 
 
 class PasswordChange(BaseModel):
+    """Describe the details required to change a password."""
     current_password: str = Field(..., min_length=1)
     new_password: str = Password
 
     @field_validator("new_password")
     @classmethod
     def validate_password(cls, value: str) -> str:
+        """Validate that the password meets security rules."""
         return validate_password_strength(value)
 
 
@@ -99,6 +109,7 @@ class TokenPair(BaseModel):
 
 
 class RefreshRequest(BaseModel):
+    """Describe a request to exchange a refresh token."""
     refresh_token: str = Field(..., description="The refresh token issued at login.")
 
 

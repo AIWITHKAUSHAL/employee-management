@@ -9,6 +9,7 @@ T = TypeVar("T")
 
 
 class PageMeta(BaseModel):
+    """Describe pagination details for a list response."""
     page: int = Field(..., description="Current page number (1-based).", examples=[1])
     size: int = Field(..., description="Items requested per page.", examples=[10])
     total: int = Field(..., description="Total items matching the query.", examples=[42])
@@ -25,6 +26,7 @@ class Page(BaseModel, Generic[T]):
 
     @classmethod
     def create(cls, items: list[T], total: int, page: int, size: int) -> "Page[T]":
+        """Build a page response with calculated navigation details."""
         total_pages = ceil(total / size) if size else 0
         return cls(
             items=items,
@@ -40,6 +42,7 @@ class Page(BaseModel, Generic[T]):
 
 
 class ErrorDetail(BaseModel):
+    """Describe an error code, message, and optional details."""
     code: str = Field(..., examples=["employee_not_found"])
     message: str = Field(..., examples=["Employee with id '99' was not found."])
     details: object | None = Field(default=None, description="Field-level or contextual details.")
@@ -55,11 +58,13 @@ class ErrorResponse(BaseModel):
 
 
 class MessageResponse(BaseModel):
+    """Represent a successful response with a message."""
     success: bool = True
     message: str
 
 
 class HealthResponse(BaseModel):
+    """Describe the service and database health status."""
     status: str = Field(..., examples=["ok"])
     service: str
     version: str

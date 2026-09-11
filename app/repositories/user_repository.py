@@ -9,20 +9,26 @@ from app.models.user import RefreshToken, User
 
 
 class UserRepository:
+    """Read and write user data in the database."""
+
     def __init__(self, session: Session) -> None:
+        """Initialize the user repository."""
         self.session = session
 
     # ------------------------------------------------------------- users ---
     def get_by_id(self, user_id: int) -> User | None:
+        """Return a user by identifier, if one exists."""
         return self.session.get(User, user_id)
 
     def get_by_email(self, email: str) -> User | None:
+        """Return a user by email address, if one exists."""
         stmt = select(User).where(func.lower(User.email) == email.lower())
         return self.session.scalars(stmt).first()
 
     def list_paginated(
         self, *, page: int, size: int, search: str | None = None, role: str | None = None
     ) -> tuple[list[User], int]:
+        """Return a filtered page of user accounts and the total count."""
         stmt: Select[tuple[User]] = select(User)
         if search:
             pattern = f"%{search.lower()}%"
@@ -37,23 +43,27 @@ class UserRepository:
         return list(self.session.scalars(stmt).all()), total
 
     def create(self, user: User) -> User:
+        """Save and return a new user account."""
         self.session.add(user)
         self.session.commit()
         self.session.refresh(user)
         return user
 
     def save(self, user: User) -> User:
+        """Save and return changes to a user account."""
         self.session.commit()
         self.session.refresh(user)
         return user
 
     def count(self) -> int:
+        """Return the total number of stored records."""
         return self.session.scalar(select(func.count()).select_from(User)) or 0
 
     # ---------------------------------------------------- refresh tokens ---
     def store_refresh_token(
         self, *, jti: str, token_hash: str, user_id: int, expires_at: datetime
     ) -> RefreshToken:
+        """Store a refresh token for later validation."""
         token = RefreshToken(
             jti=jti, token_hash=token_hash, user_id=user_id, expires_at=expires_at
         )
@@ -62,10 +72,12 @@ class UserRepository:
         return token
 
     def get_refresh_token(self, token_hash: str) -> RefreshToken | None:
+        """Return a stored refresh token by its identifier."""
         stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
         return self.session.scalars(stmt).first()
 
     def revoke_refresh_token(self, token: RefreshToken) -> None:
+        """Mark a refresh token as revoked."""
         token.revoked_at = datetime.now(UTC).replace(tzinfo=None)
         self.session.commit()
 
